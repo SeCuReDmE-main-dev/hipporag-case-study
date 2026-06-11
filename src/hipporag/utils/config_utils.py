@@ -181,6 +181,14 @@ class BaseConfig:
         default=0.5,
         metadata={"help": "Damping factor for ppr algorithm."}
     )
+    enable_relation_dynamics: bool = field(
+        default=False,
+        metadata={"help": "Enable optional retrieval relation dynamics metadata. Disabled by default."}
+    )
+    relation_dynamics_trace: bool = field(
+        default=False,
+        metadata={"help": "Attach structured retrieval signal trace metadata to QuerySolution objects."}
+    )
     
     
     # QA specific attributes

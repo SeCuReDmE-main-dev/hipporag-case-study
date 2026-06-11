@@ -25,6 +25,7 @@ from .evaluation.retrieval_eval import RetrievalRecall
 from .evaluation.qa_eval import QAExactMatch, QAF1Score
 from .prompts.linking import get_query_instruction
 from .prompts.prompt_template_manager import PromptTemplateManager
+from .relation_dynamics import build_retrieval_signal_trace
 from .rerank import DSPyFilter
 from .utils.misc_utils import *
 from .utils.misc_utils import NerRawOutput, TripleRawOutput
@@ -428,8 +429,22 @@ class HippoRAG:
                                                                                          passage_node_weight=self.global_config.passage_node_weight)
 
             top_k_docs = [self.chunk_embedding_store.get_row(self.passage_node_keys[idx])["content"] for idx in sorted_doc_ids[:num_to_retrieve]]
+            metadata = self._relation_dynamics_metadata(
+                query=query,
+                mode="graph_search_with_fact_entities" if len(top_k_facts) else "dense_passage_retrieval",
+                sorted_doc_ids=sorted_doc_ids,
+                sorted_doc_scores=sorted_doc_scores,
+                top_k=num_to_retrieve,
+            )
 
-            retrieval_results.append(QuerySolution(question=query, docs=top_k_docs, doc_scores=sorted_doc_scores[:num_to_retrieve]))
+            retrieval_results.append(
+                QuerySolution(
+                    question=query,
+                    docs=top_k_docs,
+                    doc_scores=sorted_doc_scores[:num_to_retrieve],
+                    metadata=metadata,
+                )
+            )
 
         retrieve_end_time = time.time()  # Record end time
 
@@ -574,8 +589,21 @@ class HippoRAG:
             top_k_docs = [self.chunk_embedding_store.get_row(self.passage_node_keys[idx])["content"] for idx in
                           sorted_doc_ids[:num_to_retrieve]]
 
+            metadata = self._relation_dynamics_metadata(
+                query=query,
+                mode="dense_passage_retrieval",
+                sorted_doc_ids=sorted_doc_ids,
+                sorted_doc_scores=sorted_doc_scores,
+                top_k=num_to_retrieve,
+            )
             retrieval_results.append(
-                QuerySolution(question=query, docs=top_k_docs, doc_scores=sorted_doc_scores[:num_to_retrieve]))
+                QuerySolution(
+                    question=query,
+                    docs=top_k_docs,
+                    doc_scores=sorted_doc_scores[:num_to_retrieve],
+                    metadata=metadata,
+                )
+            )
 
         retrieve_end_time = time.time()  # Record end time
 
@@ -1365,6 +1393,27 @@ class HippoRAG:
         sorted_doc_ids = np.argsort(query_doc_scores)[::-1]
         sorted_doc_scores = query_doc_scores[sorted_doc_ids.tolist()]
         return sorted_doc_ids, sorted_doc_scores
+
+    def _relation_dynamics_metadata(
+        self,
+        *,
+        query: str,
+        mode: str,
+        sorted_doc_ids: np.ndarray,
+        sorted_doc_scores: np.ndarray,
+        top_k: int,
+    ) -> dict | None:
+        if not (self.global_config.enable_relation_dynamics or self.global_config.relation_dynamics_trace):
+            return None
+        return {
+            "retrieval_signal_trace": build_retrieval_signal_trace(
+                query=query,
+                mode=mode,
+                sorted_doc_ids=sorted_doc_ids,
+                sorted_doc_scores=sorted_doc_scores,
+                top_k=top_k,
+            )
+        }
 
 
     def get_top_k_weights(self,

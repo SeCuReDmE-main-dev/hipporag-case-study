@@ -39,6 +39,7 @@ class QuerySolution:
     answer: str = None
     gold_answers: List[str] = None
     gold_docs: Optional[List[str]] = None
+    metadata: Optional[Dict[str, Any]] = None
 
 
     def to_dict(self):
@@ -49,6 +50,7 @@ class QuerySolution:
             "docs": self.docs[:5],
             "doc_scores": [round(v, 4) for v in self.doc_scores.tolist()[:5]]  if self.doc_scores is not None else None,
             "gold_docs": self.gold_docs,
+            "metadata": self.metadata,
         }
 
 def text_processing(text):
